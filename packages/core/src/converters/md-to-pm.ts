@@ -7,7 +7,12 @@ import {
 import type { ProseMirrorNode } from '@prosekit/pm/model'
 
 import type { CodeBlockFenceStyle } from '../extensions/code-block.ts'
-import type { ListMarker, MeowdownListAttrs, TaskMarker } from '../extensions/list.ts'
+import {
+  isBlockId,
+  type ListMarker,
+  type MeowdownListAttrs,
+  type TaskMarker,
+} from '../extensions/list.ts'
 import { getNodeBuilders, type TypedNodeBuilders } from '../extensions/schema.ts'
 import type { TableColumnAlign } from '../extensions/table-column-align.ts'
 import {
@@ -423,6 +428,21 @@ function convertList(
   return items
 }
 
+function stripLeadBlockId(content: string): { content: string; blockId: string | null } {
+  const newline = content.indexOf('\n')
+  const physicalEnd = newline === -1 ? content.length : newline
+  const lineEnd =
+    physicalEnd > 0 && content[physicalEnd - 1] === '\r' ? physicalEnd - 1 : physicalEnd
+  const match = /([\t ]+)\^([a-z0-9-]{1,64})[\t ]*$/i.exec(content.slice(0, lineEnd))
+  if (match === null || !isBlockId(match[2])) {
+    return { content, blockId: null }
+  }
+  return {
+    content: content.slice(0, match.index) + content.slice(lineEnd),
+    blockId: match[2],
+  }
+}
+
 function convertListItem(
   nodes: TypedNodeBuilders,
   cursor: TreeCursor,
@@ -436,6 +456,8 @@ function convertListItem(
   let marker: ListMarker | undefined
   let markEndColumn: number | undefined
   let firstContentColumn: number | undefined
+  let blockId: string | null = null
+  let sawLead = false
   if (cursor.firstChild()) {
     do {
       if (cursor.type.id !== LEZER_NODE_IDS.ListMark && firstContentColumn == null) {
@@ -484,7 +506,28 @@ function convertListItem(
         // Skip the single separating whitespace after `[ ]` / `[x]`
         if (isSpaceChar(text.charCodeAt(taskStart))) taskStart += 1
         const taskText = text.slice(taskStart, taskEnd)
-        content.push(buildParagraph(nodes, taskText, measureContentColumn(text, taskStart)))
+        const stripped = sawLead ? { content: taskText, blockId: null } : stripLeadBlockId(taskText)
+        blockId ??= stripped.blockId
+        sawLead = true
+        content.push(buildParagraph(nodes, stripped.content, measureContentColumn(text, taskStart)))
+        continue
+      }
+      if (!sawLead && cursor.type.id === LEZER_NODE_IDS.Paragraph) {
+        const stripped = stripLeadBlockId(text.slice(cursor.from, cursor.to))
+        blockId = stripped.blockId
+        sawLead = true
+        content.push(
+          buildParagraph(nodes, stripped.content, measureContentColumn(text, cursor.from)),
+        )
+        continue
+      }
+      if (!sawLead && cursor.type.id === LEZER_NODE_IDS.Task) {
+        const stripped = stripLeadBlockId(text.slice(cursor.from, cursor.to))
+        blockId = stripped.blockId
+        sawLead = true
+        content.push(
+          buildParagraph(nodes, stripped.content, measureContentColumn(text, cursor.from)),
+        )
         continue
       }
       content.push(...convertBlock(nodes, cursor, text))
@@ -511,6 +554,7 @@ function convertListItem(
       marker: collapsed ? null : marker,
       taskMarker,
       markerGap: gap >= 2 && gap <= 4 ? gap : 1,
+      blockId,
     } satisfies MeowdownListAttrs,
     content,
   )

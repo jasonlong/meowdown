@@ -1,5 +1,7 @@
 import type {
   AcceptPendingReplacementOptions,
+  BlockLocator,
+  BlockRevealTarget,
   ExitBoundaryHandler,
   FileClickHandler,
   FileLinkResolver,
@@ -368,6 +370,18 @@ export function MeowdownEditor({
     function revealHeading(fragment: string): boolean {
       return childRef.current?.revealHeading(fragment) ?? false
     }
+    function getActiveBlock() {
+      return childRef.current?.getActiveBlock() ?? null
+    }
+    function setActiveBlockId(id: string): boolean {
+      return childRef.current?.setActiveBlockId(id) ?? false
+    }
+    function setBlockId(target: BlockLocator, id: string): boolean {
+      return childRef.current?.setBlockId(target, id) ?? false
+    }
+    function revealBlock(target: BlockRevealTarget): boolean {
+      return childRef.current?.revealBlock(target) ?? false
+    }
     function getSelectedText(): string {
       return childRef.current?.getSelectedText() ?? ''
     }
@@ -398,6 +412,10 @@ export function MeowdownEditor({
       focus,
       scrollIntoView,
       revealHeading,
+      getActiveBlock,
+      setActiveBlockId,
+      setBlockId,
+      revealBlock,
       getSelectedText,
       openSelectionMenu,
       startPendingReplacement,

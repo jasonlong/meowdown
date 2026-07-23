@@ -2,6 +2,7 @@ import { defineMarkView, type PlainExtension } from '@prosekit/core'
 import type { MarkViewConstructor } from '@prosekit/pm/view'
 
 import type { MdWikilinkAttrs } from './inline-marks.ts'
+import { isBlockId } from './list.ts'
 import type { MarkName } from './mark-names.ts'
 
 export interface ParsedWikilink {
@@ -15,6 +16,15 @@ export function parseWikilink(text: string): ParsedWikilink {
   const pipe = inner.indexOf('|')
   if (pipe < 0) return { target: inner.trim(), display: '' }
   return { target: inner.slice(0, pipe).trim(), display: inner.slice(pipe + 1).trim() }
+}
+
+function wikilinkLabel(attrs: MdWikilinkAttrs): string {
+  if (attrs.display) return attrs.display
+  const separator = attrs.target.lastIndexOf('#^')
+  if (separator === -1 || !isBlockId(attrs.target.slice(separator + 2))) return attrs.target
+  const base = attrs.target.slice(0, separator)
+  const file = base.split(/[\\/]/).pop() ?? base
+  return file.replace(/\.md$/i, '') || base
 }
 
 /**
@@ -39,7 +49,7 @@ function createWikilinkMarkView(): MarkViewConstructor {
     const label = document.createElement('span')
     label.className = 'md-wikilink-view-label'
     label.contentEditable = 'false'
-    label.textContent = attrs.display || attrs.target
+    label.textContent = wikilinkLabel(attrs)
     preview.appendChild(label)
 
     const contentDOM = document.createElement('span')

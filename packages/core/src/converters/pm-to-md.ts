@@ -102,6 +102,8 @@ class MdOut {
   private pendingFirst: string | null = null
   /** True iff the next emitted character starts a new line. */
   private atLineStart = true
+  /** One-shot suffix written before the current line ends. */
+  private pendingLineSuffix: string | null = null
   /**
    * If non-null, a blank line will be emitted before the next write using
    * THIS prefix (captured at `closeBlock` time). It's important to use the
@@ -132,7 +134,13 @@ class MdOut {
     // (~7%) on the hot write() path.
 
     for (let i = 0; i < lines.length; i++) {
-      if (i > 0) this.parts.push('\n', this.linePrefix)
+      if (i > 0) {
+        if (this.pendingLineSuffix !== null) {
+          this.parts.push(this.pendingLineSuffix)
+          this.pendingLineSuffix = null
+        }
+        this.parts.push('\n', this.linePrefix)
+      }
       if (lines[i] !== '') this.parts.push(lines[i])
     }
   }
@@ -166,7 +174,13 @@ class MdOut {
       this.pendingFirst = null
       this.atLineStart = false
     }
-    if (!this.atLineStart) this.parts.push('\n')
+    if (!this.atLineStart) {
+      if (this.pendingLineSuffix !== null) {
+        this.parts.push(this.pendingLineSuffix)
+        this.pendingLineSuffix = null
+      }
+      this.parts.push('\n')
+    }
     this.atLineStart = true
     this.deferredBlankPrefix = this.linePrefix
   }
@@ -188,6 +202,13 @@ class MdOut {
    * Composes with any outer one-shot prefix: a blockquote inside a list
    * item should emit "- > " on the first line, not just "> ".
    */
+  withFirstLineSuffix(suffix: string | null, fn: () => void): void {
+    const saved = this.pendingLineSuffix
+    this.pendingLineSuffix = suffix
+    fn()
+    this.pendingLineSuffix = saved
+  }
+
   withPrefix(continuation: string, firstLine: string | null, fn: () => void): void {
     const savedLine = this.linePrefix
     const savedFirst = this.pendingFirst
@@ -353,7 +374,7 @@ function emitInlineChildren(node: ProseMirrorNode, out: MdOut): void {
 // ─────────────────────────────────────────────────────────────────────
 
 function emitList(node: ProseMirrorNode, out: MdOut, tight: boolean): void {
-  const { kind, marker, order, taskMarker, collapsed, markerGap, checked } =
+  const { kind, marker, order, taskMarker, collapsed, markerGap, checked, blockId } =
     node.attrs as MeowdownListAttrs
   // A bullet records its fold state in the marker: `+` is collapsed, `-`/`*` are
   // expanded. A task uses `+` for the circle shape, independent of collapse (a
@@ -379,8 +400,10 @@ function emitList(node: ProseMirrorNode, out: MdOut, tight: boolean): void {
   const prefix = `${delimiter}${' '.repeat(gap)}`
   const outputMarker = kind === 'task' ? `${prefix}[${checked ? checkMark : ' '}] ` : prefix
   const continuation = ' '.repeat(prefix.length)
-  out.withPrefix(continuation, outputMarker, () => emitBlockChildren(node, out, tight))
-  out.closeBlock()
+  out.withFirstLineSuffix(blockId ? ` ^${blockId}` : null, () => {
+    out.withPrefix(continuation, outputMarker, () => emitBlockChildren(node, out, tight))
+    out.closeBlock()
+  })
 }
 
 // ─────────────────────────────────────────────────────────────────────

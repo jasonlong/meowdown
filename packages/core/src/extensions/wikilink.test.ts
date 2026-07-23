@@ -38,10 +38,18 @@ describe.each(ALL_MODES)('wikilink rendering in %s mode', (mode) => {
     await expect.element(label).toHaveTextContent('Note')
   })
 
+  it('hides a valid unaliased block fragment', async () => {
+    using fixture = setupFixture({ extensionOptions: { markMode: mode } })
+    const { n } = fixture
+    fixture.set(n.doc(n.paragraph('see [[folder/Architecture.md#^block1]] here')))
+    await expect.element(label).toHaveTextContent('Architecture')
+    await expect.element(label).not.toHaveTextContent('block1')
+  })
+
   it('renders the alias as the label', async () => {
     using fixture = setupFixture({ extensionOptions: { markMode: mode } })
     const { n } = fixture
-    fixture.set(n.doc(n.paragraph('see [[Note|My Note]] here')))
+    fixture.set(n.doc(n.paragraph('see [[Note#^block1|My Note]] here')))
     await expect.element(label).toHaveTextContent('My Note')
   })
 

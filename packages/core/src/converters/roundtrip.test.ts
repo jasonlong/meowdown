@@ -451,6 +451,30 @@ describe('bullet lists', () => {
   })
 })
 
+describe('block identities', () => {
+  it.each([
+    '- item ^block1',
+    '1. ordered ^order1',
+    '+ collapsed ^fold1',
+    '- [ ] square ^square1',
+    '+ [x] round ^round1',
+    '- parent ^parent1\n  - child ^child1',
+    '- first ^first1\n  wrapped line',
+  ])('round-trips %s', (markdown) => {
+    expect(roundtrip(markdown)).toBe(markdown + '\n')
+  })
+
+  it('does not treat a marker on a continuation line as identity', () => {
+    const markdown = '- first\n  wrapped ^later1'
+    expect(roundtrip(markdown)).toBe(markdown + '\n')
+  })
+
+  it('keeps marker-looking syntax literal', () => {
+    expect(roundtrip('- `^code1`')).toBe('- `^code1`\n')
+    expect(roundtrip('- numeric ^1234')).toBe('- numeric ^1234\n')
+  })
+})
+
 describe('list folding', () => {
   it('keeps a collapsed bullet as `+`', () => {
     expect(roundtrip('+ parent\n  - child')).toBe('+ parent\n  - child\n')

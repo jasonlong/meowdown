@@ -1,5 +1,6 @@
 import '../testing/index.ts'
 
+import { isNodeOfType } from '@meowdown/core'
 import { dropFiles } from '@meowdown/vitest/file-events'
 import { pasteText } from '@prosekit/core/test'
 import { TextSelection } from '@prosekit/pm/state'
@@ -467,6 +468,98 @@ describe('MeowdownEditor', () => {
     const before = ref.current?.getSelection()
     expect(ref.current?.revealHeading('#Missing')).toBe(false)
     expect(ref.current?.getSelection()).toEqual(before)
+  })
+
+  it('inspects, assigns, and reveals durable list blocks through the handle', async () => {
+    const ref = createRef<EditorHandle>()
+    const screen = await render(
+      <MeowdownEditor handleRef={ref} initialMarkdown={'- first ^first1\n- second'} />,
+    )
+
+    await screen.getByText('second').click()
+    expect(ref.current?.getActiveBlock()).toEqual({
+      kind: 'listItem',
+      id: null,
+      ordinal: 1,
+      text: 'second',
+    })
+    expect(ref.current?.setActiveBlockId('second1')).toBe(true)
+    expect(ref.current?.getMarkdown()).toBe('- first ^first1\n- second ^second1\n')
+
+    const selection = ref.current?.getSelection()
+    expect(ref.current?.setBlockId({ ordinal: 0, expectedText: 'first' }, 'renamed1')).toBe(true)
+    expect(ref.current?.getSelection()).toEqual(selection)
+    expect(ref.current?.revealBlock({ id: 'renamed1' })).toBe(true)
+    expect(ref.current?.getActiveBlock()).toMatchObject({ id: 'renamed1', ordinal: 0 })
+  })
+
+  it('makes ID assignment undoable', async () => {
+    const ref = createRef<EditorHandle>()
+    const screen = await render(<MeowdownEditor handleRef={ref} initialMarkdown={'- visible'} />)
+    await screen.getByText('visible').click()
+    expect(ref.current?.setActiveBlockId('block1')).toBe(true)
+    expect(ref.current?.getMarkdown()).toContain('^block1')
+    ref.current?.focus()
+    await userEvent.keyboard('{Meta>}z{/Meta}')
+    expect(ref.current?.getMarkdown()).toBe('- visible\n')
+    await userEvent.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
+    expect(ref.current?.getMarkdown()).toBe('- visible ^block1\n')
+  })
+
+  it('keeps an ID on the upper item when splitting', async () => {
+    const ref = createRef<EditorHandle>()
+    await render(<MeowdownEditor handleRef={ref} initialMarkdown={'- hello ^block1'} />)
+    ref.current?.setSelection({ type: 'text', anchor: 4, head: 4 })
+    ref.current?.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(ref.current?.getMarkdown()).toBe('- he ^block1\n- llo\n')
+  })
+
+  it('does not transfer an ID when joining its item away', async () => {
+    const ref = createRef<EditorHandle>()
+    await render(<MeowdownEditor handleRef={ref} initialMarkdown={'- first\n- second ^second1'} />)
+    const editor = ref.current?.editor
+    if (!editor) throw new Error('editor not mounted')
+    let secondPosition: number | undefined
+    let listIndex = 0
+    editor.state.doc.descendants((node, position) => {
+      if (!isNodeOfType(node, 'list')) return true
+      if (listIndex === 1) secondPosition = position
+      listIndex += 1
+      return true
+    })
+    if (secondPosition === undefined) throw new Error('second item missing')
+    ref.current?.setSelection({
+      type: 'text',
+      anchor: secondPosition + 2,
+      head: secondPosition + 2,
+    })
+    ref.current?.focus()
+    await userEvent.keyboard('{Backspace}')
+    expect(ref.current?.getMarkdown()).not.toContain('^second1')
+  })
+
+  it('refuses stale locators and duplicate IDs without moving selection', async () => {
+    const ref = createRef<EditorHandle>()
+    await render(
+      <MeowdownEditor handleRef={ref} initialMarkdown={'- duplicate ^same1\n- duplicate ^same1'} />,
+    )
+    const before = ref.current?.getSelection()
+    expect(ref.current?.revealBlock({ id: 'same1' })).toBe(false)
+    expect(ref.current?.setBlockId({ ordinal: 1, expectedText: 'changed' }, 'other1')).toBe(false)
+    expect(ref.current?.getSelection()).toEqual(before)
+  })
+
+  it('does not render block ID suffixes beside list items', async () => {
+    const ref = createRef<EditorHandle>()
+    const screen = await render(
+      <MeowdownEditor handleRef={ref} initialMarkdown={'- visible ^hidden1'} />,
+    )
+    await expect.element(screen.getByText('visible')).toBeInTheDocument()
+    expect(pmRoot.getByText(/hidden1/).query()).toBeNull()
+    await screen.getByText('visible').click()
+    expect(pmRoot.getByText(/hidden1/).query()).toBeNull()
+    expect(ref.current?.getMarkdown()).toBe('- visible ^hidden1\n')
   })
 
   it('refreshes creation-time resolver output without changing Markdown or selection', async () => {
