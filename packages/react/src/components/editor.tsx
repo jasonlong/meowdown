@@ -28,12 +28,15 @@ import { ProseKitEditor } from './prosekit-editor.tsx'
 import type {
   EditorHandle,
   EditorStateSnapshot,
+  InsertWikiBlockEmbedOptions,
   PendingReplacementResolveHandler,
   SelectionHint,
   SelectionMenuSearchHandler,
   SlashMenuSearchHandler,
   TagSearchHandler,
   WikilinkSearchHandler,
+  WikiBlockEmbedRenderer,
+  WikiEmbedRevealTarget,
 } from './types.ts'
 
 export type EditorMode = MarkMode
@@ -182,6 +185,13 @@ export interface EditorProps {
   resolveWikiEmbed?: WikiEmbedResolver
 
   /**
+   * Renders a wiki embed classified as `block` when it is the sole content of
+   * a paragraph. Read once when the editor is created; async state belongs in
+   * the returned host component.
+   */
+  renderWikiBlockEmbed?: WikiBlockEmbedRenderer
+
+  /**
    * Resolves the metadata (file size in bytes) shown on a file pill, directly
    * or as a promise; the pill renders immediately and fills the size in when
    * the promise settles. May be called repeatedly for the same `href`, so
@@ -312,6 +322,7 @@ export function MeowdownEditor({
   resolveImageUrl,
   resolveFileLink,
   resolveWikiEmbed,
+  renderWikiBlockEmbed,
   resolveFileInfo,
   onFileClick,
   onFilePaste,
@@ -345,6 +356,9 @@ export function MeowdownEditor({
     }
     function insertMarkdown(markdown: string): void {
       childRef.current?.insertMarkdown(markdown)
+    }
+    function insertWikiBlockEmbed(source: string, options?: InsertWikiBlockEmbedOptions): boolean {
+      return childRef.current?.insertWikiBlockEmbed(source, options) ?? false
     }
     function getState(): EditorStateSnapshot {
       return childRef.current?.getState() ?? ['', { type: 'text', anchor: 0, head: 0 }]
@@ -382,6 +396,9 @@ export function MeowdownEditor({
     function revealBlock(target: BlockRevealTarget): boolean {
       return childRef.current?.revealBlock(target) ?? false
     }
+    function revealWikiEmbed(target: WikiEmbedRevealTarget): boolean {
+      return childRef.current?.revealWikiEmbed(target) ?? false
+    }
     function getSelectedText(): string {
       return childRef.current?.getSelectedText() ?? ''
     }
@@ -404,6 +421,7 @@ export function MeowdownEditor({
       getMarkdown,
       setMarkdown,
       insertMarkdown,
+      insertWikiBlockEmbed,
       getState,
       setState,
       refreshMarkdownRendering,
@@ -416,6 +434,7 @@ export function MeowdownEditor({
       setActiveBlockId,
       setBlockId,
       revealBlock,
+      revealWikiEmbed,
       getSelectedText,
       openSelectionMenu,
       startPendingReplacement,
@@ -453,6 +472,7 @@ export function MeowdownEditor({
         resolveImageUrl={resolveImageUrl}
         resolveFileLink={resolveFileLink}
         resolveWikiEmbed={resolveWikiEmbed}
+        renderWikiBlockEmbed={renderWikiBlockEmbed}
         resolveFileInfo={resolveFileInfo}
         onFileClick={onFileClick}
         onFilePaste={onFilePaste}

@@ -472,7 +472,7 @@ function walkWikiEmbed(
 ): void {
   const embed = parseWikiEmbed(text.slice(node.from, node.to))
   const resolution = options?.resolveWikiEmbed?.(embed)
-  if (!resolution) {
+  if (!resolution || resolution.kind === 'block') {
     emit(out, node.from, node.to, parentMarks)
     return
   }

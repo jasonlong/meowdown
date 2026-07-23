@@ -141,6 +141,12 @@ export {
   type WikilinkClickPayload,
 } from './extensions/wikilink-click.ts'
 export {
+  defineWikiBlockEmbed,
+  parseWikiBlockEmbed,
+  type ParsedWikiBlockEmbed,
+  type WikiBlockEmbedAttrs,
+} from './extensions/wiki-block-embed.ts'
+export {
   formatSizedWikiEmbed,
   parseWikiEmbed,
   wikiEmbedBasename,

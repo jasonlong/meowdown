@@ -35,6 +35,12 @@ export type WikiEmbedResolution =
       /** Chip label. Defaults to the source alias or resolved target. */
       display?: string
     }
+  | {
+      /** Classifies a sole-paragraph embed for host-provided block rendering. */
+      kind: 'block'
+      /** Target passed to the host renderer. Defaults to the source target. */
+      target?: string
+    }
 
 /**
  * Classifies one wiki embed for rendering. Return `undefined` to leave the

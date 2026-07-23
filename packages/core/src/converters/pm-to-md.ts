@@ -8,6 +8,7 @@ import type { MeowdownHTMLCommentAttrs } from '../extensions/html-comment.ts'
 import type { MeowdownListAttrs } from '../extensions/list.ts'
 import { isNodeOfType, type NodeName } from '../extensions/node-names.ts'
 import type { MeowdownTableCellAttrs, TableColumnAlign } from '../extensions/table-column-align.ts'
+import type { WikiBlockEmbedAttrs } from '../extensions/wiki-block-embed.ts'
 import { CHAR_BACKTICK, CHAR_TILDE } from '../unicode.ts'
 import { longestCharRun } from '../utils/backticks.ts'
 
@@ -262,6 +263,12 @@ function emit(node: ProseMirrorNode, out: MdOut): void {
       emitInlineChildren(node, out)
       out.closeBlock()
       return
+    case 'wikiBlockEmbed': {
+      const { source } = node.attrs as WikiBlockEmbedAttrs
+      out.write(source)
+      out.closeBlock()
+      return
+    }
     case 'heading':
       emitHeading(node, out)
       return

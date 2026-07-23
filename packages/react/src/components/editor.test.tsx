@@ -199,6 +199,68 @@ describe('MeowdownEditor', () => {
     await expect.element(pmRoot).toHaveTextContent('![[ambiguous.png]]')
   })
 
+  it('renders a source-backed standalone block embed with exact serialization', async () => {
+    const ref = createRef<EditorHandle>()
+    await render(
+      <MeowdownEditor
+        handleRef={ref}
+        initialMarkdown={'Before\n\n![[Plan#^alpha]]\n\nAfter'}
+        resolveWikiEmbed={({ target }) => (target.includes('#^') ? { kind: 'block' } : undefined)}
+        renderWikiBlockEmbed={({ target }) => (
+          <section data-testid="block-embed">
+            <ul>
+              <li>{target}</li>
+            </ul>
+          </section>
+        )}
+      />,
+    )
+
+    const embed = pmRoot.getByTestId('block-embed')
+    await expect.element(embed).toHaveTextContent('Plan#^alpha')
+    expect(embed.element().closest('p')).toBeNull()
+    expect(ref.current?.getMarkdown()).toBe('Before\n\n![[Plan#^alpha]]\n\nAfter\n')
+  })
+
+  it('inserts and reveals standalone wiki block embeds with verified targets', async () => {
+    const ref = createRef<EditorHandle>()
+    await render(
+      <MeowdownEditor
+        handleRef={ref}
+        initialMarkdown={'Keep this\n\n![[Plan#^one]]\n\n![[Plan#^two]]'}
+        resolveWikiEmbed={({ target }) => (target.includes('#^') ? { kind: 'block' } : undefined)}
+        renderWikiBlockEmbed={({ target }) => <span>{target}</span>}
+      />,
+    )
+
+    ref.current?.setSelection({ type: 'text', anchor: 2, head: 2 })
+    expect(ref.current?.insertWikiBlockEmbed('![[Plan#^new]]')).toBe(true)
+    expect(ref.current?.getMarkdown()).toBe(
+      'Keep this\n\n![[Plan#^new]]\n\n![[Plan#^one]]\n\n![[Plan#^two]]\n',
+    )
+    expect(ref.current?.revealWikiEmbed({ ordinal: 2, expectedTarget: 'Plan#^two' })).toBe(true)
+    expect(ref.current?.getSelection().type).toBe('node')
+    expect(ref.current?.revealWikiEmbed({ ordinal: 2, expectedTarget: 'Plan#^one' })).toBe(false)
+    expect(ref.current?.insertWikiBlockEmbed('inline ![[Plan#^bad]]')).toBe(false)
+  })
+
+  it('replaces an empty invocation paragraph with a standalone embed', async () => {
+    const ref = createRef<EditorHandle>()
+    await render(
+      <MeowdownEditor
+        handleRef={ref}
+        resolveWikiEmbed={() => ({ kind: 'block' })}
+        renderWikiBlockEmbed={({ target }) => <span>{target}</span>}
+      />,
+    )
+    expect(ref.current?.insertWikiBlockEmbed('![[Plan#^alpha]]', { replaceEmptyBlock: true })).toBe(
+      true,
+    )
+    expect(ref.current?.getMarkdown()).toBe('![[Plan#^alpha]]\n')
+    ref.current?.editor?.commands.undo()
+    expect(ref.current?.getMarkdown()).toBe('\n')
+  })
+
   it('embeds a pasted YouTube link by default', async () => {
     const ref = createRef<EditorHandle>()
     await render(<MeowdownEditor handleRef={ref} resolveImageUrl={(src) => src} />)

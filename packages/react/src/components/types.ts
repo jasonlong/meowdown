@@ -9,6 +9,29 @@ import type {
   TypedEditor,
 } from '@meowdown/core'
 import type { SelectionJSON } from '@prosekit/core'
+import type { ReactNode } from 'react'
+
+/** Host rendering payload for a standalone source-backed wiki block embed. */
+export interface WikiBlockEmbedRenderProps {
+  readonly target: string
+  readonly display: string
+  readonly interactive: boolean
+}
+
+/** Render a standalone wiki block embed without changing its Markdown source. */
+export type WikiBlockEmbedRenderer = (props: WikiBlockEmbedRenderProps) => ReactNode
+
+/** Position-verified standalone wiki embed locator. */
+export interface WikiEmbedRevealTarget {
+  readonly ordinal: number
+  readonly expectedTarget: string
+}
+
+/** Controls how a standalone block embed is inserted. */
+export interface InsertWikiBlockEmbedOptions {
+  /** Replace the current empty paragraph instead of inserting after its block. */
+  readonly replaceEmptyBlock?: boolean
+}
 
 /** A selection to restore: an exact JSON selection, or a document edge. */
 export type SelectionHint = SelectionJSON | 'start' | 'end'
@@ -41,6 +64,12 @@ export interface EditorHandle {
    * `onDocChange`: the host cannot know the resulting document.
    */
   insertMarkdown: (markdown: string) => void
+
+  /**
+   * Inserts one source-backed wiki embed as a standalone block in a single
+   * transaction. Returns false when the source is not classified as a block.
+   */
+  insertWikiBlockEmbed: (source: string, options?: InsertWikiBlockEmbedOptions) => boolean
 
   /**
    * Returns the current Markdown and selection, with the same pending-input
@@ -93,6 +122,9 @@ export interface EditorHandle {
 
   /** Reveal one unique durable or position-verified list item. */
   revealBlock: (target: BlockRevealTarget) => boolean
+
+  /** Select and reveal a wiki block embed after verifying its document-order target. */
+  revealWikiEmbed: (target: WikiEmbedRevealTarget) => boolean
 
   /**
    * The current selection as Markdown: block structure (list markers,

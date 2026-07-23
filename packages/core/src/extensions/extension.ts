@@ -38,12 +38,14 @@ import { defineScrollToSelection } from './scroll-to-selection.ts'
 import { defineSelectDocBoundary } from './select-doc-boundary.ts'
 import { defineTable } from './table.ts'
 import { defineVirtualCaret } from './virtual-caret.ts'
+import { defineWikiBlockEmbed } from './wiki-block-embed.ts'
 import { defineWikilink } from './wikilink.ts'
 
 function defineEditorExtensionImpl(options: EditorExtensionOptions) {
   return union(
     // nodes
     defineMeowdownParagraph(),
+    defineWikiBlockEmbed(),
     defineDoc(),
     defineDocFrontmatterAttr(),
     defineText(),

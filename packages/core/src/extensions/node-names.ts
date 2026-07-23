@@ -7,6 +7,7 @@ export const NODE_NAMES = [
   'doc',
   'text',
   'paragraph',
+  'wikiBlockEmbed',
   'heading',
   'blockquote',
   'list',
