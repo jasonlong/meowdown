@@ -73,7 +73,13 @@ Obsidian-style wiki embeds (`![[path]]`, with optional `|width` or
 `|widthxheight`) stay literal and editable unless the host classifies them.
 `resolveWikiEmbed` is a pure, creation-time resolver: return an image, file, or
 note result to reuse the corresponding Meowdown atom and its existing click
-hook; return `undefined` for missing or ambiguous targets.
+hook; return `undefined` for missing or ambiguous targets. A `block` result is
+honored only when the embed is the sole content of its paragraph. Pass
+`renderWikiBlockEmbed` to render that source-backed block in the editor and
+`MarkdownView`; inline occurrences remain literal. A `block` result is
+honored only when the embed is the sole content of its paragraph. Pass
+`renderWikiBlockEmbed` to render that source-backed block in the editor and
+`MarkdownView`; inline occurrences remain literal.
 
 ```tsx
 <MeowdownEditor
@@ -84,14 +90,20 @@ hook; return `undefined` for missing or ambiguous targets.
 />
 ```
 
+A block renderer may return a stateful host component. Meowdown keeps the
+result outside paragraph DOM, contains renderer errors, and always serializes
+and copies the authored `![[...]]` source. Use
+`EditorHandle.insertWikiBlockEmbed()` for one-transaction standalone insertion
+and `revealWikiEmbed({ ordinal, expectedTarget })` for drift-safe navigation.
+
+A block renderer may return a stateful host component. Meowdown keeps the
+result outside paragraph DOM, contains renderer errors, and always serializes
+and copies the authored `![[...]]` source. Use
+`EditorHandle.insertWikiBlockEmbed()` for one-transaction standalone insertion
+and `revealWikiEmbed({ ordinal, expectedTarget })` for drift-safe navigation.
+
 Use `EditorHandle.revealHeading('#Section%20name')` to move the selection to a
 matching heading and scroll it into view after following a heading link.
-
-Addressable list items may carry a trailing Markdown ID such as
-`- Decision ^block1`. Meowdown keeps the suffix out of rendered text while
-round-tripping it through list-node attributes. `EditorHandle` exposes
-`getActiveBlock`, `setActiveBlockId`, locator-based `setBlockId`, and
-`revealBlock`; duplicate IDs and stale positional locators are refused.
 
 Addressable list items may carry a trailing Markdown ID such as
 `- Decision ^block1`. Meowdown keeps the suffix out of rendered text while

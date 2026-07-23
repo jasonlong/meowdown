@@ -15,6 +15,8 @@ import {
 } from '../extensions/list.ts'
 import { getNodeBuilders, type TypedNodeBuilders } from '../extensions/schema.ts'
 import type { TableColumnAlign } from '../extensions/table-column-align.ts'
+import { parseWikiBlockEmbed } from '../extensions/wiki-block-embed.ts'
+import type { WikiEmbedResolver } from '../extensions/wiki-embed.ts'
 import {
   CHAR_ASTERISK,
   CHAR_DOT,
@@ -38,6 +40,9 @@ export interface MarkdownToDocOptions {
 
   /** Whether to peel a leading `---` frontmatter block onto the doc's `frontmatter` attribute. Off by default. */
   frontmatter?: boolean
+
+  /** Classifies sole-paragraph wiki embeds as source-backed block nodes. */
+  resolveWikiEmbed?: WikiEmbedResolver
 }
 
 /**
@@ -58,7 +63,7 @@ export function markdownToDoc(
   markdown: string,
   options: MarkdownToDocOptions = {},
 ): ProseMirrorNode {
-  const { nodes = getNodeBuilders(), frontmatter = false } = options
+  const { nodes = getNodeBuilders(), frontmatter = false, resolveWikiEmbed } = options
 
   // Optionally peel a leading `---` frontmatter block off before lezer.
   let frontmatterBody: string | undefined
@@ -71,7 +76,7 @@ export function markdownToDoc(
 
   const tree = gfmBlockOnlyParser.parse(rest)
   const cursor = tree.cursor()
-  const blocks = collectBlocks(nodes, cursor, rest)
+  const blocks = collectBlocks(nodes, cursor, rest, resolveWikiEmbed)
 
   return nodes.doc(frontmatterBody === undefined ? {} : { frontmatter: frontmatterBody }, blocks)
 }
@@ -104,6 +109,7 @@ function collectBlocks(
   nodes: TypedNodeBuilders,
   cursor: TreeCursor,
   text: string,
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode[] {
   const out: ProseMirrorNode[] = []
   if (!cursor.firstChild()) return out
@@ -111,7 +117,7 @@ function collectBlocks(
   do {
     if (previousTo != null) appendGapParagraphs(out, nodes, text, previousTo, cursor.from)
     previousTo = cursor.to
-    out.push(...convertBlock(nodes, cursor, text))
+    out.push(...convertBlock(nodes, cursor, text, resolveWikiEmbed))
   } while (cursor.nextSibling())
   cursor.parent()
   return out
@@ -142,6 +148,7 @@ function convertBlock(
   nodes: TypedNodeBuilders,
   cursor: TreeCursor,
   text: string,
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode[] {
   switch (cursor.type.id) {
     case LEZER_NODE_IDS.ATXHeading1:
@@ -161,7 +168,7 @@ function convertBlock(
     case LEZER_NODE_IDS.SetextHeading2:
       return [convertHeading(nodes, cursor, text, 2, true)]
     case LEZER_NODE_IDS.Paragraph:
-      return [convertParagraph(nodes, cursor, text)]
+      return [convertParagraph(nodes, cursor, text, resolveWikiEmbed)]
     case LEZER_NODE_IDS.LinkReference:
       return [convertParagraph(nodes, cursor, text)]
     case LEZER_NODE_IDS.CommentBlock:
@@ -176,11 +183,11 @@ function convertBlock(
       // text; it survives verbatim through a round-trip.
       return [convertParagraph(nodes, cursor, text)]
     case LEZER_NODE_IDS.Blockquote:
-      return [convertBlockquote(nodes, cursor, text)]
+      return [convertBlockquote(nodes, cursor, text, resolveWikiEmbed)]
     case LEZER_NODE_IDS.BulletList:
-      return convertList(nodes, cursor, text, 'bullet')
+      return convertList(nodes, cursor, text, 'bullet', resolveWikiEmbed)
     case LEZER_NODE_IDS.OrderedList:
-      return convertList(nodes, cursor, text, 'ordered')
+      return convertList(nodes, cursor, text, 'ordered', resolveWikiEmbed)
     case LEZER_NODE_IDS.FencedCode:
     case LEZER_NODE_IDS.CodeBlock:
       return [convertCodeBlock(nodes, cursor, text)]
@@ -343,16 +350,20 @@ function buildParagraph(
   nodes: TypedNodeBuilders,
   content: string,
   column: number,
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode {
+  const source = dedentContinuation(content, column)
+  const blockEmbed = parseWikiBlockEmbed(source, resolveWikiEmbed)
   // An empty string adds no child (the builder skips falsy text), so this also
   // covers the empty-paragraph case.
-  return nodes.paragraph(dedentContinuation(content, column))
+  return blockEmbed ? nodes.wikiBlockEmbed(blockEmbed) : nodes.paragraph(source)
 }
 
 function convertParagraph(
   nodes: TypedNodeBuilders,
   cursor: TreeCursor,
   text: string,
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode {
   const from = cursor.from
   const to = cursor.to
@@ -372,9 +383,9 @@ function convertParagraph(
     } while (cursor.nextSibling())
     cursor.parent()
     content += text.slice(pos, to)
-    return buildParagraph(nodes, content, column)
+    return buildParagraph(nodes, content, column, resolveWikiEmbed)
   }
-  return buildParagraph(nodes, text.slice(from, to), column)
+  return buildParagraph(nodes, text.slice(from, to), column, resolveWikiEmbed)
 }
 
 /**
@@ -397,6 +408,7 @@ function convertBlockquote(
   nodes: TypedNodeBuilders,
   cursor: TreeCursor,
   text: string,
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode {
   const content: ProseMirrorNode[] = []
   if (cursor.firstChild()) {
@@ -405,7 +417,7 @@ function convertBlockquote(
       if (cursor.type.id === LEZER_NODE_IDS.QuoteMark) continue
       if (previousTo != null) appendGapParagraphs(content, nodes, text, previousTo, cursor.from)
       previousTo = cursor.to
-      content.push(...convertBlock(nodes, cursor, text))
+      content.push(...convertBlock(nodes, cursor, text, resolveWikiEmbed))
     } while (cursor.nextSibling())
     cursor.parent()
   }
@@ -417,12 +429,13 @@ function convertList(
   cursor: TreeCursor,
   text: string,
   kind: 'bullet' | 'ordered',
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode[] {
   const items: ProseMirrorNode[] = []
   if (cursor.firstChild()) {
     do {
       if (cursor.type.id === LEZER_NODE_IDS.ListItem) {
-        items.push(convertListItem(nodes, cursor, text, kind))
+        items.push(convertListItem(nodes, cursor, text, kind, resolveWikiEmbed))
       }
     } while (cursor.nextSibling())
     cursor.parent()
@@ -450,6 +463,7 @@ function convertListItem(
   cursor: TreeCursor,
   text: string,
   kind: 'bullet' | 'ordered',
+  resolveWikiEmbed?: WikiEmbedResolver,
 ): ProseMirrorNode {
   const content: ProseMirrorNode[] = []
   let taskChecked: boolean | undefined
@@ -511,7 +525,14 @@ function convertListItem(
         const stripped = sawLead ? { content: taskText, blockId: null } : stripLeadBlockId(taskText)
         blockId ??= stripped.blockId
         sawLead = true
-        content.push(buildParagraph(nodes, stripped.content, measureContentColumn(text, taskStart)))
+        content.push(
+          buildParagraph(
+            nodes,
+            stripped.content,
+            measureContentColumn(text, taskStart),
+            resolveWikiEmbed,
+          ),
+        )
         continue
       }
       if (!sawLead && cursor.type.id === LEZER_NODE_IDS.Paragraph) {
@@ -519,7 +540,12 @@ function convertListItem(
         blockId = stripped.blockId
         sawLead = true
         content.push(
-          buildParagraph(nodes, stripped.content, measureContentColumn(text, cursor.from)),
+          buildParagraph(
+            nodes,
+            stripped.content,
+            measureContentColumn(text, cursor.from),
+            resolveWikiEmbed,
+          ),
         )
         continue
       }
@@ -528,11 +554,16 @@ function convertListItem(
         blockId = stripped.blockId
         sawLead = true
         content.push(
-          buildParagraph(nodes, stripped.content, measureContentColumn(text, cursor.from)),
+          buildParagraph(
+            nodes,
+            stripped.content,
+            measureContentColumn(text, cursor.from),
+            resolveWikiEmbed,
+          ),
         )
         continue
       }
-      content.push(...convertBlock(nodes, cursor, text))
+      content.push(...convertBlock(nodes, cursor, text, resolveWikiEmbed))
     } while (cursor.nextSibling())
     cursor.parent()
   }

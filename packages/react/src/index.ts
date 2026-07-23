@@ -13,6 +13,7 @@ export type { TimeFormat } from './utils/date-format.ts'
 export type {
   EditorHandle,
   EditorStateSnapshot,
+  InsertWikiBlockEmbedOptions,
   PendingReplacementResolveHandler,
   SelectionHint,
   SelectionMenuContext,
@@ -24,6 +25,9 @@ export type {
   TagSearchHandler,
   WikilinkItem,
   WikilinkSearchHandler,
+  WikiBlockEmbedRenderer,
+  WikiBlockEmbedRenderProps,
+  WikiEmbedRevealTarget,
 } from './components/types.ts'
 
 export type { SelectionJSON } from '@prosekit/core'

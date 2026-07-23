@@ -65,6 +65,43 @@ describe('MarkdownView', () => {
     await expect.element(img).toHaveStyle({ width: '120px' })
   })
 
+  it('renders a standalone block embed through the host without invalid paragraph nesting', async () => {
+    const renderWikiBlockEmbed = vi.fn(({ target }: { target: string }) => (
+      <section data-testid="block-embed">
+        <ul>
+          <li>{target}</li>
+        </ul>
+      </section>
+    ))
+    await renderView('![[Plan#^alpha]]', {
+      resolveWikiEmbed: () => ({ kind: 'block' }),
+      renderWikiBlockEmbed,
+      interactive: false,
+    })
+
+    const embed = view.getByTestId('block-embed')
+    await expect.element(embed).toHaveTextContent('Plan#^alpha')
+    expect(embed.element().closest('p')).toBeNull()
+    expect(embed.element().parentElement?.parentElement).toBe(
+      view.element().querySelector('.ProseMirror'),
+    )
+    expect(renderWikiBlockEmbed).toHaveBeenCalledWith({
+      target: 'Plan#^alpha',
+      display: '',
+      interactive: false,
+    })
+  })
+
+  it('leaves an inline block-classified embed literal', async () => {
+    const renderWikiBlockEmbed = vi.fn(() => <span>expanded</span>)
+    await renderView('Before ![[Plan#^alpha]] after', {
+      resolveWikiEmbed: () => ({ kind: 'block' }),
+      renderWikiBlockEmbed,
+    })
+    await expect.element(view).toHaveTextContent('Before ![[Plan#^alpha]] after')
+    expect(renderWikiBlockEmbed).not.toHaveBeenCalled()
+  })
+
   it('renders a resolved wiki file as a pill and reports clicks', async () => {
     const onFileClick = vi.fn()
     await renderView('![[docs/report.pdf|Quarterly]]', {

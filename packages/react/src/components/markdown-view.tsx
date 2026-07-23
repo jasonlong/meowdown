@@ -29,6 +29,7 @@ import {
   type MeowdownListAttrs,
   type NodeName,
   type ReferenceDefinitions,
+  type WikiBlockEmbedAttrs,
   type WikiEmbedResolver,
   type WikilinkClickHandler,
 } from '@meowdown/core'
@@ -56,6 +57,8 @@ import styles from './code-block-view.module.css'
 import { normalizeDOMOutputSpec, type TypedDOMOutputSpec } from './dom-output-spec.tsx'
 import { MathRender } from './math-render.tsx'
 import { MermaidRender } from './mermaid-render.tsx'
+import type { WikiBlockEmbedRenderer } from './types.ts'
+import { WikiBlockEmbedRender } from './wiki-block-embed-view.tsx'
 
 /** Payload for {@link TaskClickHandler}. */
 export interface TaskClickPayload {
@@ -116,8 +119,10 @@ export interface MarkdownViewProps {
    * Must be pure; return `false` for links that should render normally.
    */
   resolveFileLink?: FileLinkResolver
-  /** Classify `![[target]]` as an image, file, or note; unresolved source stays literal. */
+  /** Classify `![[target]]` as an image, file, note, or standalone block. */
   resolveWikiEmbed?: WikiEmbedResolver
+  /** Render standalone source-backed wiki block embeds. */
+  renderWikiBlockEmbed?: WikiBlockEmbedRenderer
   /** Resolve metadata shown on a file pill. */
   resolveFileInfo?: FileInfoResolver
   /** Called when a rendered wikilink is clicked. Pass a stable function. */
@@ -140,6 +145,7 @@ interface RenderContext {
   resolveImageUrl?: (src: string) => string | undefined
   resolveFileLink?: FileLinkResolver
   resolveWikiEmbed?: WikiEmbedResolver
+  renderWikiBlockEmbed?: WikiBlockEmbedRenderer
   resolveFileInfo?: FileInfoResolver
   onWikilinkClick?: WikilinkClickHandler
   onLinkClick?: LinkClickHandler
@@ -623,6 +629,32 @@ function renderBlock(node: ProseMirrorNode, context: RenderContext): ReactNode {
     }
   }
 
+  if (typeName === 'wikiBlockEmbed') {
+    const attrs = node.attrs as WikiBlockEmbedAttrs
+    const content = context.renderWikiBlockEmbed ? (
+      <WikiBlockEmbedRender
+        renderer={context.renderWikiBlockEmbed}
+        payload={{
+          target: attrs.target,
+          display: attrs.display,
+          interactive: context.interactive,
+        }}
+        source={attrs.source}
+      />
+    ) : (
+      attrs.source
+    )
+    return (
+      <div
+        key={key}
+        className="md-wiki-block-embed-view"
+        data-wiki-block-embed-target={attrs.target}
+      >
+        {content}
+      </div>
+    )
+  }
+
   if (typeName === 'codeBlock') {
     const attrs = node.attrs as CodeBlockAttrs
     const language: string = typeof attrs.language === 'string' ? attrs.language : ''
@@ -686,6 +718,7 @@ export function MarkdownView({
   resolveImageUrl,
   resolveFileLink,
   resolveWikiEmbed,
+  renderWikiBlockEmbed,
   resolveFileInfo,
   onWikilinkClick,
   onLinkClick,
@@ -695,7 +728,7 @@ export function MarkdownView({
   className,
 }: MarkdownViewProps): ReactElement {
   const content = useMemo(() => {
-    const doc = markdownToDoc(markdown, { frontmatter })
+    const doc = markdownToDoc(markdown, { frontmatter, resolveWikiEmbed })
     const referenceIndex = collectReferenceDefinitions(doc)
     const context: RenderContext = {
       interactive,
@@ -703,6 +736,7 @@ export function MarkdownView({
       resolveImageUrl,
       resolveFileLink,
       resolveWikiEmbed,
+      renderWikiBlockEmbed,
       resolveFileInfo,
       onWikilinkClick: interactive ? onWikilinkClick : undefined,
       onLinkClick: interactive ? onLinkClick : undefined,
@@ -723,6 +757,7 @@ export function MarkdownView({
     resolveImageUrl,
     resolveFileLink,
     resolveWikiEmbed,
+    renderWikiBlockEmbed,
     resolveFileInfo,
     onWikilinkClick,
     onLinkClick,

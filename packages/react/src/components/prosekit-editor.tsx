@@ -7,6 +7,7 @@ import {
   getTextblockDisplayText,
   isNodeOfType,
   markdownToDoc,
+  parseWikiBlockEmbed,
   setActiveBlockId as setActiveBlockIdCommand,
   setBlockId as setBlockIdCommand,
   type AcceptPendingReplacementOptions,
@@ -33,7 +34,7 @@ import {
 import { clamp } from '@ocavue/utils'
 import { createEditor, union, type SelectionJSON } from '@prosekit/core'
 import type { EditorNode } from '@prosekit/pm/model'
-import { Selection, TextSelection } from '@prosekit/pm/state'
+import { NodeSelection, Selection, TextSelection } from '@prosekit/pm/state'
 import { ProseKit } from '@prosekit/react'
 import { clsx } from 'clsx/lite'
 import GithubSlugger from 'github-slugger'
@@ -48,6 +49,7 @@ import {
 } from 'react'
 
 import { defineCodeBlockView } from '../extensions/code-block-view.ts'
+import { defineWikiBlockEmbedView } from '../extensions/wiki-block-embed-view.tsx'
 import type { TimeFormat } from '../utils/date-format.ts'
 
 import { BlockHandle } from './block-handle.tsx'
@@ -62,6 +64,7 @@ import { TagMenu } from './tag-menu.tsx'
 import type {
   EditorHandle,
   EditorStateSnapshot,
+  InsertWikiBlockEmbedOptions,
   PendingReplacementResolveHandler,
   SelectionHint,
   SelectionMenuContext,
@@ -69,6 +72,8 @@ import type {
   SlashMenuSearchHandler,
   TagSearchHandler,
   WikilinkSearchHandler,
+  WikiBlockEmbedRenderer,
+  WikiEmbedRevealTarget,
 } from './types.ts'
 import { WikilinkMenu } from './wikilink-menu.tsx'
 
@@ -214,6 +219,9 @@ export interface ProseKitEditorProps {
   /** Classifies wiki embeds. Read once on mount; see `EditorProps.resolveWikiEmbed`. */
   resolveWikiEmbed?: WikiEmbedResolver
 
+  /** Renders source-backed standalone block embeds. */
+  renderWikiBlockEmbed?: WikiBlockEmbedRenderer
+
   /** Resolves the size shown on a file pill. See `EditorProps.resolveFileInfo`. */
   resolveFileInfo?: FileViewOptions['resolveFileInfo']
 
@@ -288,6 +296,7 @@ export function ProseKitEditor({
   resolveImageUrl,
   resolveFileLink,
   resolveWikiEmbed,
+  renderWikiBlockEmbed,
   resolveFileInfo,
   onFileClick,
   onFilePaste,
@@ -313,10 +322,16 @@ export function ProseKitEditor({
       resolveWikiEmbed,
       markMode,
     })
-    const extension = union(baseExtension, defineCodeBlockView())
+    const extension = union(
+      baseExtension,
+      defineCodeBlockView(),
+      defineWikiBlockEmbedView(renderWikiBlockEmbed),
+    )
     const editor: TypedEditor = createEditor({ extension })
     if (initialMarkdown) {
-      editor.setContent(markdownToDoc(initialMarkdown, { nodes: editor.nodes, frontmatter }))
+      editor.setContent(
+        markdownToDoc(initialMarkdown, { nodes: editor.nodes, frontmatter, resolveWikiEmbed }),
+      )
     }
     return editor
   })
@@ -361,7 +376,11 @@ export function ProseKitEditor({
       if (markdown == null && !selection) return
       const transaction = editor.state.tr
       if (markdown != null) {
-        const doc = markdownToDoc(markdown, { nodes: editor.nodes, frontmatter })
+        const doc = markdownToDoc(markdown, {
+          nodes: editor.nodes,
+          frontmatter,
+          resolveWikiEmbed,
+        })
         const currentMarkdown = docToMarkdown(transaction.doc, { frontmatter })
         const nextMarkdown = docToMarkdown(doc, { frontmatter })
         // Edge-only blank blocks intentionally normalize away in Markdown. An
@@ -400,6 +419,30 @@ export function ProseKitEditor({
     function insertMarkdown(markdown: string): void {
       editor.commands.insertMarkdown(markdown)
     }
+    function insertWikiBlockEmbed(
+      source: string,
+      options: InsertWikiBlockEmbedOptions = {},
+    ): boolean {
+      const attrs = parseWikiBlockEmbed(source, resolveWikiEmbed)
+      if (!attrs) return false
+      const node = editor.nodes.wikiBlockEmbed(attrs)
+      const { selection } = editor.state
+      const { $from } = selection
+      const replaceEmpty =
+        options.replaceEmptyBlock === true &&
+        isNodeOfType($from.parent, 'paragraph') &&
+        $from.parent.content.size === 0
+      const from = replaceEmpty
+        ? $from.before($from.depth)
+        : $from.depth > 0
+          ? $from.after(1)
+          : selection.to
+      const to = replaceEmpty ? $from.after($from.depth) : from
+      const transaction = editor.state.tr.replaceWith(from, to, node)
+      transaction.setSelection(NodeSelection.create(transaction.doc, from)).scrollIntoView()
+      editor.view.dispatch(transaction)
+      return true
+    }
     function setSelection(selection: SelectionHint): void {
       setState(undefined, selection)
     }
@@ -432,6 +475,23 @@ export function ProseKitEditor({
       editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView())
       return true
     }
+    function revealWikiEmbed(target: WikiEmbedRevealTarget): boolean {
+      let ordinal = 0
+      let position: number | undefined
+      editor.state.doc.descendants((node, nodePosition) => {
+        if (position != null || !isNodeOfType(node, 'wikiBlockEmbed')) return position == null
+        if (ordinal === target.ordinal) {
+          if (node.attrs.target === target.expectedTarget) position = nodePosition
+          return false
+        }
+        ordinal++
+        return true
+      })
+      if (position == null) return false
+      const selection = NodeSelection.create(editor.state.doc, position)
+      editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView())
+      return true
+    }
     function getSelectedTextFromState(): string {
       return getSelectedText(editor.state)
     }
@@ -455,6 +515,7 @@ export function ProseKitEditor({
       getMarkdown,
       setMarkdown,
       insertMarkdown,
+      insertWikiBlockEmbed,
       getState,
       setState,
       refreshMarkdownRendering,
@@ -467,6 +528,7 @@ export function ProseKitEditor({
       setActiveBlockId,
       setBlockId,
       revealBlock,
+      revealWikiEmbed,
       getSelectedText: getSelectedTextFromState,
       openSelectionMenu: openSelectionMenuFromHandle,
       startPendingReplacement,
@@ -475,7 +537,7 @@ export function ProseKitEditor({
       discardPendingReplacement,
       editor,
     }
-  }, [editor, frontmatter, hasSelectionMenu, openSelectionMenu])
+  }, [editor, frontmatter, hasSelectionMenu, openSelectionMenu, resolveWikiEmbed])
 
   // Guard the host callback so programmatic setState/setMarkdown stays silent.
   // Stable per `onDocChange` identity, so the extension is not rebuilt every render.
