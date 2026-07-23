@@ -1,5 +1,8 @@
 import type {
   AcceptPendingReplacementOptions,
+  BlockLocator,
+  BlockRevealTarget,
+  EditorBlock,
   PendingReplacement,
   PendingReplacementOutcome,
   StartPendingReplacementOptions,
@@ -78,6 +81,18 @@ export interface EditorHandle {
    * Returns `false` when no heading matches.
    */
   revealHeading: (fragment: string) => boolean
+
+  /** The selected list item, or null when the selection is not within one item. */
+  getActiveBlock: () => EditorBlock | null
+
+  /** Assign a durable ID to the selected list item. */
+  setActiveBlockId: (id: string) => boolean
+
+  /** Assign a durable ID to a position-verified list item. */
+  setBlockId: (target: BlockLocator, id: string) => boolean
+
+  /** Reveal one unique durable or position-verified list item. */
+  revealBlock: (target: BlockRevealTarget) => boolean
 
   /**
    * The current selection as Markdown: block structure (list markers,

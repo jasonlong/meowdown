@@ -122,6 +122,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }],
         },
@@ -135,11 +136,18 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'two' }] }],
         },
       ],
     })
+  })
+
+  it('moves a durable block suffix into list attrs', () => {
+    const doc = markdownToDoc('- visible text ^block1')
+    expect(doc.firstChild?.attrs.blockId).toBe('block1')
+    expect(doc.firstChild?.textContent).toBe('visible text')
   })
 
   it('marks a `+` bullet collapsed and clears the marker', () => {
@@ -186,6 +194,7 @@ describe('markdownToDoc', () => {
             marker: '.',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'five' }] }],
         },
@@ -199,6 +208,7 @@ describe('markdownToDoc', () => {
             marker: '.',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'six' }] }],
         },
@@ -221,6 +231,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'todo' }] }],
         },
@@ -243,6 +254,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: 'x',
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'done' }] }],
         },
@@ -266,6 +278,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: 'x',
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Square Task' }] }],
         },
@@ -279,6 +292,7 @@ describe('markdownToDoc', () => {
             marker: '+',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Circle Task' }] }],
         },
@@ -315,6 +329,7 @@ describe('markdownToDoc', () => {
             marker: '.',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: '[x] done' }] }],
         },
@@ -368,6 +383,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [
             { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },
@@ -595,6 +611,7 @@ describe('markdownToDoc', () => {
             marker: '*',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'star' }] }],
         },
@@ -617,6 +634,7 @@ describe('markdownToDoc', () => {
             marker: ')',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'paren' }] }],
         },
@@ -639,6 +657,7 @@ describe('markdownToDoc', () => {
             marker: '.',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'zero' }] }],
         },
@@ -661,6 +680,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: 'X',
             markerGap: 1,
+            blockId: null,
           },
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'upper' }] }],
         },
@@ -899,6 +919,7 @@ describe('markdownToDoc', () => {
             marker: '-',
             taskMarker: null,
             markerGap: 1,
+            blockId: null,
           },
           content: [
             { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },

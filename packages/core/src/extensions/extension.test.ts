@@ -70,6 +70,7 @@ describe('defineEditorExtension', () => {
           },
           {
             "attrs": {
+              "blockId": null,
               "checked": false,
               "collapsed": false,
               "kind": "bullet",
@@ -93,6 +94,7 @@ describe('defineEditorExtension', () => {
           },
           {
             "attrs": {
+              "blockId": null,
               "checked": false,
               "collapsed": false,
               "kind": "ordered",
@@ -116,6 +118,7 @@ describe('defineEditorExtension', () => {
           },
           {
             "attrs": {
+              "blockId": null,
               "checked": false,
               "collapsed": false,
               "kind": "task",

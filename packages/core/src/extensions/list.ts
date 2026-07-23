@@ -61,6 +61,14 @@ export interface MeowdownListAttrs extends ListAttrs {
   marker?: ListMarker
   taskMarker?: TaskMarker
   markerGap?: number
+  blockId?: string | null
+}
+
+const BLOCK_ID_PATTERN = /^[a-z0-9-]{1,64}$/i
+
+/** Whether `value` is a portable, durable Markdown block identifier. */
+export function isBlockId(value: string): boolean {
+  return BLOCK_ID_PATTERN.test(value) && /[a-z]/i.test(value)
 }
 
 // Each attr persists only its non-canonical values (`.`, `-`, `x`, and a gap
@@ -143,6 +151,23 @@ function defineListMarkerGapAttr(): ListMarkerGapExtension {
     parseDOM: (node) => {
       const value = Number.parseInt(node.getAttribute('data-list-marker-gap') ?? '', 10)
       return isValidMarkerGap(value) ? value : 1
+    },
+  })
+}
+
+type ListBlockIdExtension = Extension<{ Nodes: { list: { blockId?: string | null } } }>
+
+function defineListBlockIdAttr(): ListBlockIdExtension {
+  return defineNodeAttr<'list', 'blockId', string | null>({
+    type: 'list' satisfies NodeName,
+    attr: 'blockId',
+    default: null,
+    // A split creates independent content; the original upper item keeps the ID.
+    splittable: false,
+    toDOM: (value) => (value && isBlockId(value) ? ['data-block-id', value] : null),
+    parseDOM: (node) => {
+      const value = node.getAttribute('data-block-id')
+      return value && isBlockId(value) ? value : null
     },
   })
 }
@@ -450,6 +475,7 @@ export function defineMeowdownList() {
     defineListMarkerAttr(),
     defineListTaskMarkerAttr(),
     defineListMarkerGapAttr(),
+    defineListBlockIdAttr(),
     defineTaskCommands(),
     defineCollapseCommands(),
   )

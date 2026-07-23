@@ -24,6 +24,15 @@ describe('input rule', () => {
   })
 })
 
+describe('block identity attr', () => {
+  it('persists identity in editor DOM for reparsing', () => {
+    using fixture = setupFixture()
+    const { n } = fixture
+    fixture.set(n.doc(n.list({ kind: 'bullet', blockId: 'block1' }, n.paragraph('item'))))
+    expect(fixture.view.dom.querySelector('[data-block-id="block1"]')).not.toBeNull()
+  })
+})
+
 describe('commands', () => {
   it('wrapInCircleTask makes a circle checkbox task', () => {
     using fixture = setupFixture()

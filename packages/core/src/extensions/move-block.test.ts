@@ -57,6 +57,24 @@ describe('defineMoveBlock', () => {
     expect(docToMarkdown(fixture.doc)).toBe('- b\n  - b1\n- a\n')
   })
 
+  it('moves an addressed item and subtree preserving identity', async () => {
+    using fixture = setupFixture()
+    const { n } = fixture
+    fixture.set(
+      n.doc(
+        n.list({ kind: 'bullet' }, n.paragraph('a')),
+        n.list(
+          { kind: 'bullet', blockId: 'block1' },
+          n.paragraph('b<a>'),
+          n.list({ kind: 'bullet', blockId: 'child1' }, n.paragraph('b1')),
+        ),
+      ),
+    )
+    fixture.view.focus()
+    await pressAltUp()
+    expect(docToMarkdown(fixture.doc)).toBe('- b ^block1\n  - b1 ^child1\n- a\n')
+  })
+
   it('moves a checked task item preserving its marker', async () => {
     using fixture = setupFixture()
     const { n } = fixture

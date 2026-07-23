@@ -1,11 +1,17 @@
 import {
   defineEditorExtension,
   docToMarkdown,
+  findBlockPosition,
+  getActiveEditorBlock,
   getSelectedText,
   getTextblockDisplayText,
   isNodeOfType,
   markdownToDoc,
+  setActiveBlockId as setActiveBlockIdCommand,
+  setBlockId as setBlockIdCommand,
   type AcceptPendingReplacementOptions,
+  type BlockLocator,
+  type BlockRevealTarget,
   type EditorExtension,
   type ExitBoundaryHandler,
   type FileClickHandler,
@@ -410,6 +416,22 @@ export function ProseKitEditor({
       editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView())
       return true
     }
+    function getActiveBlock() {
+      return getActiveEditorBlock(editor.state)
+    }
+    function setActiveBlockId(id: string): boolean {
+      return setActiveBlockIdCommand(id)(editor.state, editor.view.dispatch, editor.view)
+    }
+    function setBlockId(target: BlockLocator, id: string): boolean {
+      return setBlockIdCommand(target, id)(editor.state, editor.view.dispatch, editor.view)
+    }
+    function revealBlock(target: BlockRevealTarget): boolean {
+      const position = findBlockPosition(editor.state.doc, target)
+      if (position === null) return false
+      const selection = TextSelection.near(editor.state.doc.resolve(position + 1))
+      editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView())
+      return true
+    }
     function getSelectedTextFromState(): string {
       return getSelectedText(editor.state)
     }
@@ -441,6 +463,10 @@ export function ProseKitEditor({
       focus,
       scrollIntoView,
       revealHeading,
+      getActiveBlock,
+      setActiveBlockId,
+      setBlockId,
+      revealBlock,
       getSelectedText: getSelectedTextFromState,
       openSelectionMenu: openSelectionMenuFromHandle,
       startPendingReplacement,

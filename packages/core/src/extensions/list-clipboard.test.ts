@@ -59,6 +59,13 @@ describe('list clipboard serializer', () => {
     expect(roundTripThroughClipboard(fixture, '-   spaced')).toBe('-   spaced\n')
   })
 
+  it('drops durable block identity from copied HTML', () => {
+    using fixture = setupFixture()
+    const html = serializeToClipboardHTML(fixture, '- Item ^block1')
+    expect(html).not.toContain('data-block-id')
+    expect(roundTripThroughClipboard(fixture, '- Item ^block1')).toBe('- Item\n')
+  })
+
   it('round-trips a square task unchanged', () => {
     using fixture = setupFixture()
     expect(roundTripThroughClipboard(fixture, '- [ ] Task')).toBe('- [ ] Task\n')

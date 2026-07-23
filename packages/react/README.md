@@ -87,6 +87,18 @@ hook; return `undefined` for missing or ambiguous targets.
 Use `EditorHandle.revealHeading('#Section%20name')` to move the selection to a
 matching heading and scroll it into view after following a heading link.
 
+Addressable list items may carry a trailing Markdown ID such as
+`- Decision ^block1`. Meowdown keeps the suffix out of rendered text while
+round-tripping it through list-node attributes. `EditorHandle` exposes
+`getActiveBlock`, `setActiveBlockId`, locator-based `setBlockId`, and
+`revealBlock`; duplicate IDs and stale positional locators are refused.
+
+Addressable list items may carry a trailing Markdown ID such as
+`- Decision ^block1`. Meowdown keeps the suffix out of rendered text while
+round-tripping it through list-node attributes. `EditorHandle` exposes
+`getActiveBlock`, `setActiveBlockId`, locator-based `setBlockId`, and
+`revealBlock`; duplicate IDs and stale positional locators are refused.
+
 Both `MeowdownEditor` and the read-only `MarkdownView` accept
 `resolveFileLink`. Return `true` to render a standard `[label](path)` Markdown
 link with the same file pill, metadata resolver, and click hook used by wiki
